@@ -1,6 +1,8 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
+import pickle
+from pathlib import Path
 from preprocessing import read_med_all, read_med_qry, read_med_rel, build_index, preprocess
 from models.BIR.BIR import BIRWithRelevance, BIRWithoutRelevance
 from metriques import precision_at_k, recall_at_k, courbe_precision_rappel
@@ -28,12 +30,37 @@ def get_models():
     }
 
 
-MODELS = list(get_models().keys())
+@st.cache_data
+def load_ltk_rankings():
+    """Charge les classements LTK précalculés depuis results_LTK.pkl"""
+    results_path = Path(__file__).parent / "results" / "results_LTK.pkl"
+    if not results_path.exists():
+        return None
+    with open(results_path, "rb") as f:
+        data = pickle.load(f)
+    return data.get("LTK", {})
+
+
+# Modèles disponibles (BIR + LTK)
+MODELS = list(get_models().keys()) + ["LTK (Learning to Rank)"]
 
 
 @st.cache_data
 def run_model(model, qid):
+    """Exécute un modèle pour une requête donnée.
+    Pour LTK, utilise les classements précalculés.
+    Pour BIR, calcule le classement à la volée."""
     _, queries, _ = load_data()
+
+    if model == "LTK (Learning to Rank)":
+        # Charger les classements LTK précalculés
+        ltk_rankings = load_ltk_rankings()
+        if ltk_rankings is None or qid not in ltk_rankings:
+            return [], []
+        ranking = ltk_rankings[qid]
+        return [d for d, _ in ranking], [s for _, s in ranking]
+
+    # Modèles BIR (calcul à la volée)
     m = get_models()[model]
     q = preprocess(queries[qid])
     ranked = m.rank(q, qid=qid) if "avec pertinence" in model else m.rank(q)
