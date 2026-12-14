@@ -5,6 +5,7 @@ import pickle
 from pathlib import Path
 from preprocessing import read_med_all, read_med_qry, read_med_rel, build_index, preprocess
 from models.BIR.BIR import BIRWithRelevance, BIRWithoutRelevance
+from models.MLE.MLE import MLE
 from metriques import precision_at_k, recall_at_k, courbe_precision_rappel
 import matplotlib.pyplot as plt
 
@@ -27,6 +28,7 @@ def get_models():
     return {
         "BIR classique – sans pertinence": BIRWithoutRelevance(idx),
         "BIR classique – avec pertinence": BIRWithRelevance(idx, rels),
+        "Modèle de langue – MLE": MLE(idx),
     }
 
 
@@ -95,6 +97,7 @@ st.title("🔎 Évaluation des systèmes de RI – MEDLINE")
 if mode == "Résultats d'une requête":
     ranking, scores = run_model(model, qid)
     top = st.slider("Nombre de documents affichés", 5, 100, 20, step=5)
+    top = min(top, len(ranking))
     st.info(f"**Q{qid}** : {queries[qid]}")
     st.dataframe(pd.DataFrame({
         "Rang": range(1, top + 1),
